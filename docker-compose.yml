@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # 1. Veritabanı
+  db:
+    image: postgres:15-alpine
+    container_name: kutuphane_db
+    restart: always
+    environment:
+      - POSTGRES_USER=kutuphane_user
+      - POSTGRES_PASSWORD=Deneme123
+      - POSTGRES_DB=kutuphane_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kutuphane_user -d kutuphane_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app_network
+
+  # 2. Backend
+  backend:
+    build: 
+      context: ./backend
+    container_name: kutuphane_backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://kutuphane_user:Deneme123@db:5432/kutuphane_db
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  # 3. Frontend
+  frontend:
+      build:
+        context: ./frontend
+      container_name: kutuphane_frontend
+      ports:
+        - "80:80"
+      volumes:
+        - ./frontend:/app
+        - /app/node_modules
+      depends_on:
+        - backend
+      networks:
+        - app_network
+
+volumes:
+  postgres_data:
+
+networks:
+  app_network:
+    driver: bridge
